@@ -9,7 +9,7 @@ jobs:
           set -eo pipefail
           {
             echo '>>> 1. 取源码'
-            curl -fsSL https://paste.c-net.org/FinestBegin -o CFTrafficTalk.m || curl -fsSL https://paste.c-net.org/BargeSuperb -o CFTrafficTalk.m || curl -fsSL https://dpaste.org/Gut77/raw/ -o CFTrafficTalk.m
+            curl -fsSL https://paste.c-net.org/XeroxShacked -o CFTrafficTalk.m || curl -fsSL https://paste.c-net.org/StripsFlavour -o CFTrafficTalk.m
             wc -l CFTrafficTalk.m
             grep -c NEVERLOSE CFTrafficTalk.m || true
 
