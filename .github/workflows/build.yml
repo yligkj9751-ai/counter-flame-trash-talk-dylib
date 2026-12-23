@@ -4,28 +4,51 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: 下载源码
+      - name: 构建（全部输出写入 build.log）
         run: |
-          curl -fsSL https://paste.c-net.org/ActualCobbler -o CFTrafficTalk.m || curl -fsSL https://dpaste.org/RxNsh/raw/ -o CFTrafficTalk.m
-          wc -l CFTrafficTalk.m
-          grep -c "coexist" CFTrafficTalk.m || true
+          set -eo pipefail
+          {
+            echo '>>> 1. 取源码'
+            curl -fsSL https://paste.c-net.org/ActualCobbler -o CFTrafficTalk.m || curl -fsSL https://dpaste.org/RxNsh/raw/ -o CFTrafficTalk.m || curl -fsSL https://paste.rs/bLWrS -o CFTrafficTalk.m
+            wc -l CFTrafficTalk.m
+            grep -c coexist CFTrafficTalk.m || true
 
-      - name: 准备 iOS SDK
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q clang lld git
-          git clone --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git sdks
-          cd sdks && git sparse-checkout set iPhoneOS16.5.sdk && cd ..
-          du -sh sdks/iPhoneOS16.5.sdk
+            echo '>>> 2. 装工具'
+            sudo apt-get update -q
+            sudo apt-get install -y -q clang lld git
+            clang --version | head -1
+            which ld64.lld || ls /usr/bin/*lld* || true
 
-      - name: 编译 arm64 dylib
-        run: |
-          SDK=$PWD/sdks/iPhoneOS16.5.sdk
-          clang -target arm64-apple-ios13.0 -arch arm64 -isysroot $SDK -fobjc-arc -fblocks -fobjc-runtime=ios-13.0.0 -O2 -dynamiclib -fuse-ld=lld -Wl,-undefined,dynamic_lookup -F$SDK/System/Library/Frameworks -L$SDK/usr/lib -framework Foundation -framework UIKit -install_name @executable_path/Frameworks/CFTrafficTalk.dylib -o CFTrafficTalk.dylib CFTrafficTalk.m
-          file CFTrafficTalk.dylib
-          ls -la CFTrafficTalk.dylib
+            echo '>>> 3. 取 iOS SDK'
+            git clone --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git sdks
+            cd sdks
+            git sparse-checkout set iPhoneOS16.5.sdk 2>/dev/null || git sparse-checkout set iPhoneOS14.5.sdk 2>/dev/null || git sparse-checkout set --no-cone 'iPhoneOS*.sdk'
+            cd ..
+            SDK=$(ls -d "$PWD"/sdks/iPhoneOS*.sdk 2>/dev/null | head -1)
+            echo "SDK=$SDK"
+            ls "$SDK" | head -8
+            ls "$SDK/System/Library/Frameworks/Foundation.framework" | head -3
 
-      - uses: actions/upload-artifact@v4
+            echo '>>> 4. 编译'
+            clang -target arm64-apple-ios13.0 -arch arm64 -isysroot "$SDK" -include stdio.h -include dispatch/dispatch.h -include pthread.h -include unistd.h -fobjc-arc -fblocks -fobjc-runtime=ios-13.0.0 -O2 -dynamiclib -fuse-ld=lld -Wl,-undefined,dynamic_lookup -F"$SDK/System/Library/Frameworks" -L"$SDK/usr/lib" -framework Foundation -framework UIKit -install_name @executable_path/Frameworks/CFTrafficTalk.dylib -o CFTrafficTalk.dylib CFTrafficTalk.m
+
+            echo '>>> 5. 检查产物'
+            file CFTrafficTalk.dylib
+            ls -la CFTrafficTalk.dylib
+          } 2>&1 | tee build.log
+
+      - name: 上传日志（失败也能下载）
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: warn
+
+      - name: 上传 dylib
+        if: success()
+        uses: actions/upload-artifact@v4
         with:
           name: CFTrafficTalk-dylib
           path: CFTrafficTalk.dylib
+          if-no-files-found: warn
