@@ -1,0 +1,24 @@
+name: build
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - name: 下载源码
+        run: |
+          curl -fsSL https://paste.c-net.org/NumeroKnowin -o CFTrafficTalk.m || \
+          curl -fsSL https://dpaste.org/YJKqC/raw/ -o CFTrafficTalk.m
+          wc -l CFTrafficTalk.m
+      - name: 编译 arm64 dylib
+        run: |
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          xcrun --sdk iphoneos clang -arch arm64 -isysroot "$SDK" -miphoneos-version-min=13.0 \
+            -dynamiclib -fobjc-arc -O2 -framework Foundation -framework UIKit \
+            -install_name "@rpath/CFTrafficTalk.dylib" -o CFTrafficTalk.dylib CFTrafficTalk.m
+          codesign -f -s - CFTrafficTalk.dylib
+          file CFTrafficTalk.dylib
+          vtool -show-build CFTrafficTalk.dylib
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CFTrafficTalk-dylib
+          path: CFTrafficTalk.dylib
