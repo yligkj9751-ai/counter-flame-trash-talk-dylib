@@ -9,9 +9,9 @@ jobs:
           set -eo pipefail
           {
             echo '>>> 1. 取源码'
-            curl -fsSL https://paste.c-net.org/LarekTampered -o CFTrafficTalk.m || curl -fsSL https://paste.c-net.org/CarlosPiles -o CFTrafficTalk.m || curl -fsSL https://dpaste.org/vyhoQ/raw/ -o CFTrafficTalk.m
+            curl -fsSL https://paste.c-net.org/OdourSmoothie -o CFTrafficTalk.m || curl -fsSL https://paste.c-net.org/SpeaksBlack -o CFTrafficTalk.m || curl -fsSL https://dpaste.org/j7Wh4/raw/ -o CFTrafficTalk.m
             wc -l CFTrafficTalk.m
-            grep -c coexist CFTrafficTalk.m || true
+            grep -c NEVERLOSE CFTrafficTalk.m || true
 
             echo '>>> 2. 装工具'
             sudo apt-get update -q
