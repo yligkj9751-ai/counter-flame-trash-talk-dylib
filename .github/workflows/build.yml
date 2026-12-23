@@ -2,22 +2,36 @@ name: build
 on: [push, workflow_dispatch]
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: ubuntu-latest
     steps:
       - name: 下载源码
         run: |
           curl -fsSL https://paste.c-net.org/NumeroKnowin -o CFTrafficTalk.m || \
           curl -fsSL https://dpaste.org/YJKqC/raw/ -o CFTrafficTalk.m
           wc -l CFTrafficTalk.m
+
+      - name: 准备 iOS SDK
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q clang lld git
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git sdks
+          cd sdks && git sparse-checkout set iPhoneOS16.5.sdk && cd ..
+          du -sh sdks/iPhoneOS16.5.sdk
+          ls sdks/iPhoneOS16.5.sdk/usr/include | head -5
+
       - name: 编译 arm64 dylib
         run: |
-          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
-          xcrun --sdk iphoneos clang -arch arm64 -isysroot "$SDK" -miphoneos-version-min=13.0 \
-            -dynamiclib -fobjc-arc -O2 -framework Foundation -framework UIKit \
-            -install_name "@rpath/CFTrafficTalk.dylib" -o CFTrafficTalk.dylib CFTrafficTalk.m
-          codesign -f -s - CFTrafficTalk.dylib
+          SDK=$PWD/sdks/iPhoneOS16.5.sdk
+          clang -target arm64-apple-ios13.0 -arch arm64 -isysroot "$SDK" \
+            -fobjc-arc -fblocks -fobjc-runtime=ios-13.0.0 -O2 -dynamiclib \
+            -fuse-ld=lld -Wl,-undefined,dynamic_lookup \
+            -F"$SDK/System/Library/Frameworks" -L"$SDK/usr/lib" \
+            -framework Foundation -framework UIKit \
+            -install_name @rpath/CFTrafficTalk.dylib \
+            -o CFTrafficTalk.dylib CFTrafficTalk.m
           file CFTrafficTalk.dylib
-          vtool -show-build CFTrafficTalk.dylib
+          ls -la CFTrafficTalk.dylib
+
       - uses: actions/upload-artifact@v4
         with:
           name: CFTrafficTalk-dylib
