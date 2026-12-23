@@ -6,9 +6,9 @@ jobs:
     steps:
       - name: 下载源码
         run: |
-          curl -fsSL https://paste.c-net.org/NumeroKnowin -o CFTrafficTalk.m || \
-          curl -fsSL https://dpaste.org/YJKqC/raw/ -o CFTrafficTalk.m
+          curl -fsSL https://paste.c-net.org/ActualCobbler -o CFTrafficTalk.m || curl -fsSL https://dpaste.org/RxNsh/raw/ -o CFTrafficTalk.m
           wc -l CFTrafficTalk.m
+          grep -c "coexist" CFTrafficTalk.m || true
 
       - name: 准备 iOS SDK
         run: |
@@ -17,18 +17,11 @@ jobs:
           git clone --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git sdks
           cd sdks && git sparse-checkout set iPhoneOS16.5.sdk && cd ..
           du -sh sdks/iPhoneOS16.5.sdk
-          ls sdks/iPhoneOS16.5.sdk/usr/include | head -5
 
       - name: 编译 arm64 dylib
         run: |
           SDK=$PWD/sdks/iPhoneOS16.5.sdk
-          clang -target arm64-apple-ios13.0 -arch arm64 -isysroot "$SDK" \
-            -fobjc-arc -fblocks -fobjc-runtime=ios-13.0.0 -O2 -dynamiclib \
-            -fuse-ld=lld -Wl,-undefined,dynamic_lookup \
-            -F"$SDK/System/Library/Frameworks" -L"$SDK/usr/lib" \
-            -framework Foundation -framework UIKit \
-            -install_name @rpath/CFTrafficTalk.dylib \
-            -o CFTrafficTalk.dylib CFTrafficTalk.m
+          clang -target arm64-apple-ios13.0 -arch arm64 -isysroot $SDK -fobjc-arc -fblocks -fobjc-runtime=ios-13.0.0 -O2 -dynamiclib -fuse-ld=lld -Wl,-undefined,dynamic_lookup -F$SDK/System/Library/Frameworks -L$SDK/usr/lib -framework Foundation -framework UIKit -install_name @executable_path/Frameworks/CFTrafficTalk.dylib -o CFTrafficTalk.dylib CFTrafficTalk.m
           file CFTrafficTalk.dylib
           ls -la CFTrafficTalk.dylib
 
