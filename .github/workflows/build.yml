@@ -4,12 +4,13 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+
       - name: 构建（全部输出写入 build.log）
         run: |
           set -eo pipefail
           {
-            echo '>>> 1. 取源码'
-            curl -fsSL https://paste.c-net.org/FundedWorkers -o CFTrafficTalk.m || curl -fsSL https://paste.c-net.org/GrinchAbstract -o CFTrafficTalk.m
+            echo '>>> 1. 源码'
             wc -l CFTrafficTalk.m
             grep -c Ciallo CFTrafficTalk.m || true
 
@@ -17,7 +18,6 @@ jobs:
             sudo apt-get update -q
             sudo apt-get install -y -q clang lld git
             clang --version | head -1
-            which ld64.lld || ls /usr/bin/*lld* || true
 
             echo '>>> 3. 取 iOS SDK'
             git clone --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git sdks
@@ -26,8 +26,7 @@ jobs:
             cd ..
             SDK=$(ls -d "$PWD"/sdks/iPhoneOS*.sdk 2>/dev/null | head -1)
             echo "SDK=$SDK"
-            ls "$SDK" | head -8
-            ls "$SDK/System/Library/Frameworks/Foundation.framework" | head -3
+            ls "$SDK" | head -5
 
             echo '>>> 4. 编译'
             clang -target arm64-apple-ios13.0 -arch arm64 -isysroot "$SDK" -include stdio.h -include dispatch/dispatch.h -include pthread.h -include unistd.h -fobjc-arc -fblocks -fobjc-runtime=ios-13.0.0 -O2 -dynamiclib -fuse-ld=lld -Wl,-undefined,dynamic_lookup -F"$SDK/System/Library/Frameworks" -L"$SDK/usr/lib" -framework Foundation -framework UIKit -install_name @executable_path/Frameworks/CFTrafficTalk.dylib -o CFTrafficTalk.dylib CFTrafficTalk.m
