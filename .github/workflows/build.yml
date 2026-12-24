@@ -1,0 +1,53 @@
+name: build
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 构建（全部输出写入 build.log）
+        run: |
+          set -eo pipefail
+          {
+            echo '>>> 1. 源码'
+            wc -l CFTrafficTalk.m
+            grep -c Ciallo CFTrafficTalk.m || true
+
+            echo '>>> 2. 装工具'
+            sudo apt-get update -q
+            sudo apt-get install -y -q clang lld git
+            clang --version | head -1
+
+            echo '>>> 3. 取 iOS SDK'
+            git clone --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git sdks
+            cd sdks
+            git sparse-checkout set iPhoneOS16.5.sdk 2>/dev/null || git sparse-checkout set iPhoneOS14.5.sdk 2>/dev/null || git sparse-checkout set --no-cone 'iPhoneOS*.sdk'
+            cd ..
+            SDK=$(ls -d "$PWD"/sdks/iPhoneOS*.sdk 2>/dev/null | head -1)
+            echo "SDK=$SDK"
+            ls "$SDK" | head -5
+
+            echo '>>> 4. 编译'
+            clang -target arm64-apple-ios13.0 -arch arm64 -isysroot "$SDK" -include stdio.h -include dispatch/dispatch.h -include pthread.h -include unistd.h -fobjc-arc -fblocks -fobjc-runtime=ios-13.0.0 -O2 -dynamiclib -fuse-ld=lld -Wl,-undefined,dynamic_lookup -F"$SDK/System/Library/Frameworks" -L"$SDK/usr/lib" -framework Foundation -framework UIKit -install_name @executable_path/Frameworks/CFTrafficTalk.dylib -o CFTrafficTalk.dylib CFTrafficTalk.m
+
+            echo '>>> 5. 检查产物'
+            file CFTrafficTalk.dylib
+            ls -la CFTrafficTalk.dylib
+          } 2>&1 | tee build.log
+
+      - name: 上传日志（失败也能下载）
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: warn
+
+      - name: 上传 dylib
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CFTrafficTalk-dylib
+          path: CFTrafficTalk.dylib
+          if-no-files-found: warn
